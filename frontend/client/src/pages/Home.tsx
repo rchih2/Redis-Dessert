@@ -366,6 +366,9 @@ function AdminPanel({ role, onClose, onDessertsChanged }: { role: string; onClos
   const [resetSequence, setResetSequence] = useState(false);
   const [staffName, setStaffName] = useState("");
   const [staffPassword, setStaffPassword] = useState("");
+  // 頁面內確認彈窗（不用原生 window.confirm，避免被瀏覽器自動取消）
+  const [confirmState, setConfirmState] = useState<{ message: string; action: () => Promise<void> } | null>(null);
+  const askConfirm = (message: string, action: () => Promise<void>) => setConfirmState({ message, action });
 
   const refreshDesserts = async () => {
     const list = await fetchDesserts();
@@ -536,17 +539,15 @@ function AdminPanel({ role, onClose, onDessertsChanged }: { role: string; onClos
                       <input type="checkbox" checked={resetSequence} onChange={(e) => setResetSequence(e.target.checked)} className="h-3.5 w-3.5 accent-[#293d2f]" />實體刪除後重置編號
                     </label>
                     <button disabled={busy || checkedIds.length === 0} className={btnDanger} onClick={() => {
-                      if (!window.confirm(`確定實體刪除勾選的 ${checkedIds.length} 筆甜點？此操作不可復原。`)) return;
-                      void run(async () => {
+                      askConfirm(`確定實體刪除勾選的 ${checkedIds.length} 筆甜點？此操作不可復原。`, () => run(async () => {
                         const result = await purgeAllDesserts(checkedIds, resetSequence);
                         setCheckedIds([]);
                         await afterDessertChange();
                         if (result && result.success === false) throw new Error(`部分刪除失敗：成功 ${result.successCount ?? 0} 筆、失敗 ${result.failedCount ?? 0} 筆`);
-                      }, "勾選甜點已實體刪除");
+                      }, "勾選甜點已實體刪除"));
                     }}>實體刪除勾選（{checkedIds.length}）</button>
                     <button disabled={busy || desserts.length === 0} className={btnDanger} onClick={() => {
-                      if (!window.confirm("確定軟刪除全部甜點？首頁將無甜點可販售。")) return;
-                      void run(async () => { await deleteAllDesserts(); setCheckedIds([]); await afterDessertChange(); }, "全部甜點已軟刪除");
+                      askConfirm("確定軟刪除全部甜點？首頁將無甜點可販售。", () => run(async () => { await deleteAllDesserts(); setCheckedIds([]); await afterDessertChange(); }, "全部甜點已軟刪除"));
                     }}>軟刪除全部</button>
                   </div>
                 )}
@@ -569,13 +570,11 @@ function AdminPanel({ role, onClose, onDessertsChanged }: { role: string; onClos
                     <div className="flex gap-2">
                       <button disabled={busy} className={btnLight} onClick={() => startEdit(d)}><span className="flex items-center gap-1"><Pencil className="h-3 w-3" />修改</span></button>
                       <button disabled={busy} className={btnLight} onClick={() => {
-                        if (!window.confirm(`確定軟刪除「${d.name}」？`)) return;
-                        void run(async () => { await deleteDessert(d.id); await afterDessertChange(); }, `「${d.name}」已軟刪除`);
+                        askConfirm(`確定軟刪除「${d.name}」？`, () => run(async () => { await deleteDessert(d.id); await afterDessertChange(); }, `「${d.name}」已軟刪除`));
                       }}>軟刪除</button>
                       {isAdmin && (
                         <button disabled={busy} className={btnDanger} onClick={() => {
-                          if (!window.confirm(`確定實體刪除「${d.name}」？此操作不可復原。`)) return;
-                          void run(async () => { await purgeDessert(d.id); await afterDessertChange(); }, `「${d.name}」已實體刪除`);
+                          askConfirm(`確定實體刪除「${d.name}」？此操作不可復原。`, () => run(async () => { await purgeDessert(d.id); await afterDessertChange(); }, `「${d.name}」已實體刪除`));
                         }}>實體刪除</button>
                       )}
                     </div>
@@ -592,8 +591,7 @@ function AdminPanel({ role, onClose, onDessertsChanged }: { role: string; onClos
               <h3 className="font-serif text-xl text-[#293d2f]">訂單列表（{orders.length}）</h3>
               {isAdmin && (
                 <button disabled={busy || orders.length === 0} className={btnDanger} onClick={() => {
-                  if (!window.confirm("確定軟刪除全部訂單？")) return;
-                  void run(async () => { await deleteAllOrders(); await refreshOrders(); }, "全部訂單已軟刪除");
+                  askConfirm("確定軟刪除全部訂單？", () => run(async () => { await deleteAllOrders(); await refreshOrders(); }, "全部訂單已軟刪除"));
                 }}>軟刪除全部訂單</button>
               )}
             </div>
@@ -620,13 +618,11 @@ function AdminPanel({ role, onClose, onDessertsChanged }: { role: string; onClos
                   </ul>
                   <div className="mt-4 flex gap-2">
                     <button disabled={busy} className={btnLight} onClick={() => {
-                      if (!window.confirm(`確定軟刪除訂單 #${o.id}？`)) return;
-                      void run(async () => { await deleteOrder(o.id); await refreshOrders(); }, `訂單 #${o.id} 已軟刪除`);
+                      askConfirm(`確定軟刪除訂單 #${o.id}？`, () => run(async () => { await deleteOrder(o.id); await refreshOrders(); }, `訂單 #${o.id} 已軟刪除`));
                     }}>軟刪除</button>
                     {isAdmin && (
                       <button disabled={busy} className={btnDanger} onClick={() => {
-                        if (!window.confirm(`確定實體刪除訂單 #${o.id} 及其明細？此操作不可復原。`)) return;
-                        void run(async () => { await purgeOrder(o.id); await refreshOrders(); }, `訂單 #${o.id} 已實體刪除`);
+                        askConfirm(`確定實體刪除訂單 #${o.id} 及其明細？此操作不可復原。`, () => run(async () => { await purgeOrder(o.id); await refreshOrders(); }, `訂單 #${o.id} 已實體刪除`));
                       }}>實體刪除</button>
                     )}
                   </div>
@@ -653,6 +649,20 @@ function AdminPanel({ role, onClose, onDessertsChanged }: { role: string; onClos
           </section>
         )}
       </div>
+
+      {confirmState && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#162019]/40 px-5 backdrop-blur-sm" onClick={() => !busy && setConfirmState(null)}>
+          <div className="w-full max-w-sm rounded-[2rem] bg-[#f8f5ef] p-7 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#b0564a]">Confirm</p>
+            <h3 className="mt-1 font-serif text-2xl text-[#293d2f]">確定要執行嗎？</h3>
+            <p className="mt-3 text-sm leading-6 text-[#526057]">{confirmState.message}</p>
+            <div className="mt-6 flex gap-3">
+              <button disabled={busy} onClick={() => setConfirmState(null)} className="h-11 flex-1 rounded-full border border-[#dedbd2] bg-white/60 text-sm font-semibold text-[#526057] transition hover:bg-white disabled:opacity-40">取消</button>
+              <button disabled={busy} onClick={async () => { const action = confirmState.action; setConfirmState(null); await action(); }} className="h-11 flex-1 rounded-full bg-[#b0564a] text-sm font-semibold text-white transition hover:bg-[#9c4a3f] disabled:opacity-40">{busy ? "處理中…" : "確定"}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
