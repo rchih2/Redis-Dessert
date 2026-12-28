@@ -1,7 +1,8 @@
 # 甜點訂購系統（redis-dessert）
 <img width="1536" height="1024" alt="甜點訂購系統技術i架構圖v19" src="https://github.com/user-attachments/assets/b940f1f2-967b-4f17-b77b-367118126ff2" />
 
-##　**[甜點訂購系統入口處](https://redis-dessert.onrender.com/)**
+
+<h2><a href="https://redis-dessert.onrender.com/">甜點訂購網站入口</a></h2>
 
 一個以 Spring Boot 打造的甜點訂購系統，整合 MySQL + Redis 的主流程交易資料，
 搭配 MongoDB + Spring AI 的 RAG 智慧客服模組，並加入 Elasticsearch 全文搜尋、
