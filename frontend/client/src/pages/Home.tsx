@@ -82,6 +82,7 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [ordered, setOrdered] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
@@ -142,14 +143,21 @@ export default function Home() {
     setUsername(null);
   };
 
-  // 結帳：需登入，送出訂單到後端
-  const handleCheckout = async () => {
+  // 前往結帳：未登入先提示登入，已登入開啟訂購確認步驟
+  const handleGoCheckout = () => {
     setCheckoutError("");
     if (!token) {
       setCheckoutError("請先登入再結帳");
       setLoginOpen(true);
       return;
     }
+    setCartOpen(false);
+    setConfirmOpen(true);
+  };
+
+  // 訂購確認送出：驗證姓名/手機後送訂單到後端
+  const handleCheckout = async () => {
+    setCheckoutError("");
     if (!customerName.trim()) return setCheckoutError("請填寫姓名");
     if (!/^09\d{8}$/.test(phone)) return setCheckoutError("手機格式需為 09 開頭共 10 碼");
     setSubmitting(true);
@@ -162,6 +170,8 @@ export default function Home() {
       setOrderId(result?.id ?? result?.data?.id ?? null);
       setOrdered(true);
       setCart([]);
+      setConfirmOpen(false);
+      setCartOpen(false);
     } catch (e) {
       setCheckoutError(e instanceof Error ? e.message : "訂單送出失敗");
     } finally {
@@ -267,8 +277,10 @@ export default function Home() {
       <aside className={`fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-[#f8f5ef] shadow-2xl transition-transform duration-300 ${cartOpen ? "translate-x-0" : "translate-x-full"}`}>
         <div className="flex items-center justify-between border-b border-[#e2ded5] px-6 py-5"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9aa49b]">Your selection</p><h2 className="mt-1 font-serif text-2xl text-[#293d2f]">購物車 <span className="font-sans text-sm text-[#9aa49b]">({cartCount})</span></h2></div><button aria-label="關閉購物車" onClick={() => setCartOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e2ded5] text-[#718074] hover:bg-white"><X className="h-4 w-4" /></button></div>
         <div className="flex-1 overflow-y-auto px-6 py-5">{cart.length === 0 ? <div className="flex h-full flex-col items-center justify-center text-center"><div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#e6efe2] text-[#779271]"><ShoppingBag className="h-6 w-6" /></div><p className="mt-5 font-serif text-xl text-[#293d2f]">購物車還是空的</p><p className="mt-2 text-sm text-[#89948a]">去挑一份今天的甜吧。</p><button onClick={() => { setCartOpen(false); document.getElementById("menu")?.scrollIntoView({ behavior: "smooth" }); }} className="mt-6 rounded-full bg-[#293d2f] px-5 py-3 text-xs font-semibold text-white">去逛逛甜點</button></div> : <div className="space-y-5">{cart.map((item) => <div key={item.id} className="flex gap-4 border-b border-[#e4e0d8] pb-5"><img src={item.image} alt="" className="h-20 w-20 rounded-2xl object-cover" /><div className="min-w-0 flex-1"><div className="flex justify-between gap-3"><div><p className="font-serif text-lg text-[#293d2f]">{item.name}</p><p className="mt-1 text-xs text-[#8b958b]">{formatPrice(item.price)}</p></div><button onClick={() => setCart((current) => current.filter((cartItem) => cartItem.id !== item.id))} className="text-[#a6afa6] hover:text-[#cf6c61]"><Trash2 className="h-4 w-4" /></button></div><div className="mt-3 flex items-center gap-2"><button onClick={() => updateQuantity(item.id, -1)} className="flex h-7 w-7 items-center justify-center rounded-full border border-[#d8e0d5] text-[#617260]"><Minus className="h-3 w-3" /></button><span className="w-5 text-center text-sm font-semibold">{item.quantity}</span><button onClick={() => updateQuantity(item.id, 1)} className="flex h-7 w-7 items-center justify-center rounded-full border border-[#d8e0d5] text-[#617260]"><Plus className="h-3 w-3" /></button></div></div></div>)}</div>}</div>
-        <div className="border-t border-[#e2ded5] bg-white/45 px-6 py-5"><div className="space-y-2 text-sm text-[#7f8a80]"><div className="flex justify-between"><span>小計</span><span>{formatPrice(subtotal)}</span></div><div className="flex justify-between"><span>冷藏配送</span><span>{shipping === 0 ? "免費" : formatPrice(shipping)}</span></div><div className="mt-3 flex justify-between border-t border-[#e2ded5] pt-3 text-base font-bold text-[#293d2f]"><span>總計</span><span>{formatPrice(subtotal + shipping)}</span></div></div>{cart.length > 0 && <div className="mt-4 space-y-2"><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="訂購人姓名" className="h-10 rounded-xl border-[#dedbd2] bg-white" /><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="手機（09xxxxxxxx）" inputMode="tel" className="h-10 rounded-xl border-[#dedbd2] bg-white" />{checkoutError && <p className="text-xs text-[#b0564a]">{checkoutError}</p>}</div>}<button disabled={!cart.length || submitting} onClick={handleCheckout} className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-[#293d2f] text-sm font-semibold text-white transition hover:bg-[#3d5944] disabled:cursor-not-allowed disabled:opacity-40">{submitting ? "送出中…" : "前往結帳"} <ArrowRight className="ml-2 h-4 w-4" /></button></div>
+        <div className="border-t border-[#e2ded5] bg-white/45 px-6 py-5"><div className="space-y-2 text-sm text-[#7f8a80]"><div className="flex justify-between"><span>小計</span><span>{formatPrice(subtotal)}</span></div><div className="flex justify-between"><span>冷藏配送</span><span>{shipping === 0 ? "免費" : formatPrice(shipping)}</span></div><div className="mt-3 flex justify-between border-t border-[#e2ded5] pt-3 text-base font-bold text-[#293d2f]"><span>總計</span><span>{formatPrice(subtotal + shipping)}</span></div></div>{cart.length > 0 && checkoutError && !confirmOpen && <p className="mt-4 text-xs text-[#b0564a]">{checkoutError}</p>}<button disabled={!cart.length} onClick={handleGoCheckout} className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-[#293d2f] text-sm font-semibold text-white transition hover:bg-[#3d5944] disabled:cursor-not-allowed disabled:opacity-40">前往結帳 <ArrowRight className="ml-2 h-4 w-4" /></button></div>
       </aside>
+
+      {confirmOpen && <div className="fixed inset-0 z-[55] flex items-center justify-center bg-[#162019]/40 px-5 backdrop-blur-sm" onClick={() => !submitting && setConfirmOpen(false)}><div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[2rem] bg-[#f8f5ef] p-7 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="flex items-start justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9aa49b]">Order confirmation</p><h2 className="mt-1 font-serif text-3xl text-[#293d2f]">訂購確認</h2></div><button aria-label="關閉訂購確認" disabled={submitting} onClick={() => setConfirmOpen(false)} className="text-[#8d988f] disabled:opacity-40"><X className="h-5 w-5" /></button></div><div className="mt-6 space-y-3">{cart.map((item) => <div key={item.id} className="flex items-center gap-3"><img src={item.image} alt="" className="h-12 w-12 rounded-xl object-cover" /><div className="min-w-0 flex-1"><p className="truncate font-serif text-base text-[#293d2f]">{item.name}</p><p className="text-xs text-[#8b958b]">{formatPrice(item.price)} × {item.quantity}</p></div><span className="text-sm font-semibold text-[#334638]">{formatPrice(item.price * item.quantity)}</span></div>)}</div><div className="mt-6 space-y-2 border-t border-[#e2ded5] pt-4 text-sm text-[#7f8a80]"><div className="flex justify-between"><span>小計</span><span>{formatPrice(subtotal)}</span></div><div className="flex justify-between"><span>冷藏配送</span><span>{shipping === 0 ? "免費" : formatPrice(shipping)}</span></div><div className="flex justify-between border-t border-[#e2ded5] pt-3 text-base font-bold text-[#293d2f]"><span>總計</span><span>{formatPrice(subtotal + shipping)}</span></div></div><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="訂購人姓名" className="mt-6 h-11 rounded-xl border-[#dedbd2] bg-white" /><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="手機（09xxxxxxxx）" inputMode="tel" className="mt-3 h-11 rounded-xl border-[#dedbd2] bg-white" />{checkoutError && <p className="mt-3 text-xs text-[#b0564a]">{checkoutError}</p>}<button disabled={submitting || !cart.length} onClick={handleCheckout} className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-[#293d2f] text-sm font-semibold text-white transition hover:bg-[#3d5944] disabled:cursor-not-allowed disabled:opacity-40">{submitting ? "送出中…" : "確認送出訂單"}</button><button disabled={submitting} onClick={() => { setConfirmOpen(false); setCartOpen(true); }} className="mt-3 h-11 w-full rounded-full border border-[#dedbd2] bg-white/60 text-sm font-semibold text-[#526057] transition hover:bg-white disabled:opacity-40">返回購物車</button></div></div>}
 
       {loginOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#162019]/40 px-5 backdrop-blur-sm" onClick={() => setLoginOpen(false)}><div className="w-full max-w-sm rounded-[2rem] bg-[#f8f5ef] p-7 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="flex items-start justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9aa49b]">Welcome back</p><h2 className="mt-1 font-serif text-3xl text-[#293d2f]">歡迎回來</h2></div><button onClick={() => setLoginOpen(false)} className="text-[#8d988f]"><X className="h-5 w-5" /></button></div><p className="mt-3 text-sm leading-6 text-[#7c877d]">登入後可以查看訂單、收藏喜歡的甜點。</p><Input value={authName} onChange={(e) => setAuthName(e.target.value)} className="mt-7 h-11 rounded-xl border-[#dedbd2] bg-white" placeholder="帳號" /><Input value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} className="mt-3 h-11 rounded-xl border-[#dedbd2] bg-white" type="password" placeholder="密碼" />{authError && <p className="mt-3 text-xs text-[#b0564a]">{authError}</p>}<button onClick={handleAuth} className="mt-5 h-11 w-full rounded-full bg-[#293d2f] text-sm font-semibold text-white">{authMode === "login" ? "登入" : "註冊"}</button><p className="mt-4 text-center text-xs text-[#929b92]">{authMode === "login" ? "還沒有帳號？" : "已經有帳號？"} <button onClick={() => setAuthMode(authMode === "login" ? "register" : "login")} className="font-semibold text-[#668063]">{authMode === "login" ? "立即註冊" : "前往登入"}</button></p></div></div>}
 
