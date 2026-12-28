@@ -33,7 +33,16 @@ public class AdminAccountInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (userRepository.existsByUsername(initUsername)) {
+        var existing = userRepository.findByUsername(initUsername);
+        if (existing.isPresent()) {
+            // 每次啟動把管理員密碼同步為環境變數 ADMIN_INIT_PASSWORD，
+            // 這樣在 Render 改密碼重新部署即可生效（不必刪帳號重建）。
+            User admin = existing.get();
+            if (!passwordEncoder.matches(initPassword, admin.getPassword())) {
+                admin.setPassword(passwordEncoder.encode(initPassword));
+                userRepository.save(admin);
+                log.warn("[AdminAccountInitializer] 已將管理員 username={} 密碼同步為環境變數設定", initUsername);
+            }
             return;
         }
 
