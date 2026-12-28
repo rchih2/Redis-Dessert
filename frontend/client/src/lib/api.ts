@@ -51,7 +51,19 @@ const ROLE_KEY = "lumiere-role";
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const getUsername = () => localStorage.getItem(USER_KEY);
-export const getRole = () => localStorage.getItem(ROLE_KEY);
+export const getRole = () => {
+  const saved = localStorage.getItem(ROLE_KEY);
+  if (saved) return saved.replace(/^ROLE_/, "");
+  // 舊登入狀態沒有存 role：從 JWT payload 的 role claim 解析
+  try {
+    const token = getToken();
+    if (!token) return null;
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    const role = typeof payload?.role === "string" ? payload.role.replace(/^ROLE_/, "") : null;
+    if (role) localStorage.setItem(ROLE_KEY, role);
+    return role;
+  } catch { return null; }
+};
 export const saveAuth = (token: string, username: string, role?: string | null) => {
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(USER_KEY, username);
@@ -91,7 +103,7 @@ async function auth(path: string, username: string, password: string) {
   const body = data?.data ?? data;
   const token = body?.token ?? body?.accessToken;
   if (!token) throw new Error("登入成功但未取得 token，請稍後再試");
-  return { token, username: body?.username ?? username, role: (body?.role as string | undefined) ?? null };
+  return { token, username: body?.username ?? username, role: ((body?.role as string | undefined) ?? "").replace(/^ROLE_/, "") || null };
 }
 
 export const login = (u: string, p: string) => auth("/api/auth/login", u, p);
