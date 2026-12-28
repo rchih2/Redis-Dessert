@@ -41,11 +41,11 @@ public class Dessert {
 
     /** 是否上架（true = 上架，可被查詢/下單；false = 缺貨自動下架） */
     @NotNull(message = "上架狀態不可為空")
-    @Column(name = "enabled", nullable = false, columnDefinition = "tinyint(1) default 1")
+    @Column(name = "enabled", nullable = false, columnDefinition = "boolean default true")
     private Boolean enabled = true;
 
     /** 軟刪除標記（true = 已刪除，不應再出現在任何查詢結果中） */
-    @Column(name = "deleted", nullable = false, columnDefinition = "tinyint(1) default 0")
+    @Column(name = "deleted", nullable = false, columnDefinition = "boolean default false")
     private Boolean deleted = false;
 
 }
