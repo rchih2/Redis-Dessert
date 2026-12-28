@@ -44,6 +44,10 @@ public class Dessert {
     @Column(name = "enabled", nullable = false, columnDefinition = "boolean default true")
     private Boolean enabled = true;
 
+    /** 甜點圖片：存圖片 data URL（前端上傳縮圖後轉 base64）或圖片網址，可為空 */
+    @Column(name = "image_url", columnDefinition = "TEXT")
+    private String imageUrl;
+
     /** 軟刪除標記（true = 已刪除，不應再出現在任何查詢結果中） */
     @Column(name = "deleted", nullable = false, columnDefinition = "boolean default false")
     private Boolean deleted = false;
