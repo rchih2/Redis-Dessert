@@ -48,6 +48,10 @@ public class Dessert {
     @Column(name = "image_url", columnDefinition = "TEXT")
     private String imageUrl;
 
+    /** 甜點描述，顯示於首頁甜點卡片，可為空（空時前端用預設文案） */
+    @Column(name = "description", length = 500)
+    private String description;
+
     /** 軟刪除標記（true = 已刪除，不應再出現在任何查詢結果中） */
     @Column(name = "deleted", nullable = false, columnDefinition = "boolean default false")
     private Boolean deleted = false;
