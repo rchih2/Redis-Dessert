@@ -129,7 +129,7 @@ export default function Home() {
                   d.name.includes("檸檬") ? m.image.includes("lemon") :
                   d.name.includes("巧克力") || d.name.includes("可可") ? m.image.includes("chocolate") : false,
                 ) ?? productMeta[i % productMeta.length];
-              return { ...meta, id: d.id, name: d.name, price: Number(d.price), stock: d.stock, image: d.imageUrl ? d.imageUrl : meta.image };
+              return { ...meta, id: d.id, name: d.name, price: Number(d.price), stock: d.stock, image: d.imageUrl ? d.imageUrl : meta.image, description: d.description?.trim() ? d.description : meta.description };
             }),
         ),
       )
@@ -359,6 +359,7 @@ function AdminPanel({ role, onClose, onDessertsChanged }: { role: string; onClos
   const [formStock, setFormStock] = useState("");
   const [formEnabled, setFormEnabled] = useState(true);
   const [formImage, setFormImage] = useState<string | null>(null);
+  const [formDescription, setFormDescription] = useState("");
   const [imageUrlInput, setImageUrlInput] = useState("");
 
   const [checkedIds, setCheckedIds] = useState<number[]>([]);
@@ -392,13 +393,13 @@ function AdminPanel({ role, onClose, onDessertsChanged }: { role: string; onClos
 
   const resetForm = () => {
     setEditingId(null); setFormName(""); setFormPrice(""); setFormStock("");
-    setFormEnabled(true); setFormImage(null); setImageUrlInput("");
+    setFormEnabled(true); setFormImage(null); setImageUrlInput(""); setFormDescription("");
   };
 
   const startEdit = (d: Dessert) => {
     setEditingId(d.id); setFormName(d.name); setFormPrice(String(d.price));
     setFormStock(String(d.stock)); setFormEnabled(d.enabled !== false);
-    setFormImage(d.imageUrl ?? null); setImageUrlInput("");
+    setFormImage(d.imageUrl ?? null); setImageUrlInput(""); setFormDescription(d.description ?? "");
     setError(""); setNotice("");
   };
 
@@ -417,7 +418,7 @@ function AdminPanel({ role, onClose, onDessertsChanged }: { role: string; onClos
     if (!(price > 0)) throw new Error("價格必須大於 0");
     if (!Number.isInteger(stock) || stock < 0) throw new Error("庫存需為 0 以上的整數");
     const imageUrl = imageUrlInput.trim() ? imageUrlInput.trim() : formImage;
-    const payload = { name: formName.trim(), price, stock, enabled: formEnabled, imageUrl };
+    const payload = { name: formName.trim(), price, stock, enabled: formEnabled, imageUrl, description: formDescription.trim() ? formDescription.trim() : null };
     if (editingId === null) await createDessert(payload);
     else await updateDessert(editingId, payload);
     resetForm();
@@ -480,6 +481,10 @@ function AdminPanel({ role, onClose, onDessertsChanged }: { role: string; onClos
                 <label className="flex items-center gap-2 text-sm text-[#526057]">
                   <input type="checkbox" checked={formEnabled} onChange={(e) => setFormEnabled(e.target.checked)} className="h-4 w-4 accent-[#293d2f]" />上架販售
                 </label>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#7d877e]">描述</label>
+                  <textarea value={formDescription} onChange={(e) => setFormDescription(e.target.value)} placeholder="甜點描述（顯示於首頁卡片）" maxLength={500} rows={3} className="w-full rounded-xl border border-[#dedbd2] bg-white px-3 py-2 text-sm outline-none focus:border-[#9cad96]" />
+                </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#7d877e]">甜點圖片</label>
                   {(formImage || imageUrlInput.trim()) && (
@@ -559,6 +564,7 @@ function AdminPanel({ role, onClose, onDessertsChanged }: { role: string; onClos
                     <div className="min-w-0 flex-1">
                       <p className="font-serif text-base text-[#293d2f]">{d.name} <span className="font-sans text-xs text-[#9aa49b]">#{d.id}</span></p>
                       <p className="mt-0.5 text-xs text-[#7d877e]">{formatPrice(Number(d.price))}｜庫存 {d.stock}｜{d.enabled !== false ? "上架中" : "已下架"}</p>
+                      {d.description?.trim() && <p className="mt-0.5 text-xs leading-5 text-[#9aa49b]">{d.description}</p>}
                     </div>
                     <div className="flex gap-2">
                       <button disabled={busy} className={btnLight} onClick={() => startEdit(d)}><span className="flex items-center gap-1"><Pencil className="h-3 w-3" />修改</span></button>
