@@ -47,7 +47,7 @@ public class Order {
     /** 軟刪除標記（true = 已刪除，不應再出現在任何查詢結果中）。
      *  比照 Dessert 的軟刪除策略，讓訂單被「刪除」後仍保留在 MySQL，
      *  方便未來客戶對單、財務對帳或糾紛時可追溯歷史紀錄。 */
-    @Column(name = "deleted", nullable = false, columnDefinition = "tinyint(1) default 0")
+    @Column(name = "deleted", nullable = false, columnDefinition = "boolean default false")
     private Boolean deleted = false;
 
     /**
