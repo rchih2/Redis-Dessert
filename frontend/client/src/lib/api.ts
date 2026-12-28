@@ -6,6 +6,36 @@ export type Dessert = {
   stock: number;
   enabled?: boolean;
   deleted?: boolean;
+  imageUrl?: string | null;
+};
+
+export type DessertPayload = {
+  name: string;
+  price: number;
+  stock: number;
+  enabled: boolean;
+  imageUrl?: string | null;
+};
+
+export type OrderItem = {
+  dessertId?: number;
+  dessertName?: string;
+  name?: string;
+  quantity: number;
+  unitPrice?: number;
+  price?: number;
+};
+
+export type Order = {
+  id: number;
+  customerName?: string;
+  phone?: string;
+  lineId?: string | null;
+  totalAmount?: number;
+  orderTime?: string;
+  createdAt?: string;
+  deleted?: boolean;
+  items?: OrderItem[];
 };
 
 export type OrderPayload = {
@@ -17,23 +47,29 @@ export type OrderPayload = {
 
 const TOKEN_KEY = "lumiere-token";
 const USER_KEY = "lumiere-username";
+const ROLE_KEY = "lumiere-role";
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const getUsername = () => localStorage.getItem(USER_KEY);
-export const saveAuth = (token: string, username: string) => {
+export const getRole = () => localStorage.getItem(ROLE_KEY);
+export const saveAuth = (token: string, username: string, role?: string | null) => {
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(USER_KEY, username);
+  if (role) localStorage.setItem(ROLE_KEY, role);
+  else localStorage.removeItem(ROLE_KEY);
 };
 export const clearAuth = () => {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
+  localStorage.removeItem(ROLE_KEY);
 };
 
 // 統一處理後端錯誤訊息格式
 async function parseResponse(res: Response) {
   const data = await res.json().catch(() => null);
   if (!res.ok || (data && data.success === false)) {
-    throw new Error(data?.message || data?.error || `請求失敗（${res.status}）`);
+    const detail = data?.successCount != null ? `成功 ${data.successCount} 筆、失敗 ${data.failedCount ?? 0} 筆` : "";
+    throw new Error(data?.message || data?.error || detail || `請求失敗（${res.status}）`);
   }
   return data;
 }
@@ -55,7 +91,7 @@ async function auth(path: string, username: string, password: string) {
   const body = data?.data ?? data;
   const token = body?.token ?? body?.accessToken;
   if (!token) throw new Error("登入成功但未取得 token，請稍後再試");
-  return { token, username: body?.username ?? username };
+  return { token, username: body?.username ?? username, role: (body?.role as string | undefined) ?? null };
 }
 
 export const login = (u: string, p: string) => auth("/api/auth/login", u, p);
@@ -73,3 +109,68 @@ export async function createOrder(payload: OrderPayload) {
   });
   return parseResponse(res);
 }
+
+// ===== 管理者 API（ADMIN / STAFF）=====
+function authHeaders(json = true): Record<string, string> {
+  const token = getToken();
+  return {
+    ...(json ? { "Content-Type": "application/json" } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+async function adminRequest(path: string, init: RequestInit) {
+  const res = await fetch(path, init);
+  // 刪除類端點可能回 204 無內容
+  if (res.status === 204) return null;
+  return parseResponse(res);
+}
+
+export const createDessert = (payload: DessertPayload) =>
+  adminRequest("/api/desserts", { method: "POST", headers: authHeaders(), body: JSON.stringify(payload) });
+
+export const updateDessert = (id: number, payload: DessertPayload) =>
+  adminRequest(`/api/desserts/${id}`, { method: "PUT", headers: authHeaders(), body: JSON.stringify(payload) });
+
+export const deleteDessert = (id: number) =>
+  adminRequest(`/api/desserts/${id}`, { method: "DELETE", headers: authHeaders(false) });
+
+export const deleteAllDesserts = () =>
+  adminRequest("/api/desserts", { method: "DELETE", headers: authHeaders(false) });
+
+export const purgeDessert = (id: number) =>
+  adminRequest(`/api/admin/desserts/${id}/purge`, { method: "DELETE", headers: authHeaders(false) });
+
+export const purgeAllDesserts = (ids: number[], resetSequence: boolean) =>
+  adminRequest(`/api/admin/desserts/purge?resetSequence=${resetSequence}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+    body: JSON.stringify(ids),
+  });
+
+export async function importDessertsCsv(file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return adminRequest("/api/admin/desserts/csv", { method: "POST", headers: authHeaders(false), body: form });
+}
+
+export async function fetchAllOrders(): Promise<Order[]> {
+  const data = await adminRequest("/api/orders", { method: "GET", headers: authHeaders(false) });
+  return Array.isArray(data) ? data : data?.data ?? [];
+}
+
+export const deleteOrder = (id: number) =>
+  adminRequest(`/api/orders/${id}`, { method: "DELETE", headers: authHeaders(false) });
+
+export const deleteAllOrders = () =>
+  adminRequest("/api/orders", { method: "DELETE", headers: authHeaders(false) });
+
+export const purgeOrder = (id: number) =>
+  adminRequest(`/api/admin/orders/${id}/purge`, { method: "DELETE", headers: authHeaders(false) });
+
+export const createStaff = (username: string, password: string) =>
+  adminRequest("/api/auth/admin/create-staff", {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ username, password }),
+  });
