@@ -1,19 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
-import { clearAuth, createOrder, fetchDesserts, getToken, getUsername, login, register, saveAuth } from "@/lib/api";
+import {
+  clearAuth, createDessert, createOrder, createStaff, deleteAllDesserts, deleteAllOrders,
+  deleteDessert, deleteOrder, fetchAllOrders, fetchDesserts, getRole, getToken, getUsername,
+  importDessertsCsv, login, purgeAllDesserts, purgeDessert, purgeOrder, register, saveAuth,
+  updateDessert, type Dessert, type Order,
+} from "@/lib/api";
 import {
   ArrowRight,
+  Bot,
   Check,
   ChevronDown,
   Clock3,
   Heart,
+  ImagePlus,
   Leaf,
   Minus,
   Plus,
+  Pencil,
   Search,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Star,
   Trash2,
+  Upload,
   UserRound,
   X,
 } from "lucide-react";
@@ -90,6 +100,9 @@ export default function Home() {
   const [loadError, setLoadError] = useState("");
   const [token, setToken] = useState<string | null>(() => getToken());
   const [username, setUsername] = useState<string | null>(() => getUsername());
+  const [role, setRole] = useState<string | null>(() => getRole());
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [aiTipOpen, setAiTipOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authName, setAuthName] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -100,8 +113,8 @@ export default function Home() {
   const [submitting, setSubmitting] = useState(false);
   const [orderId, setOrderId] = useState<number | null>(null);
 
-  // 載入真實甜點清單
-  useEffect(() => {
+  // 載入真實甜點清單（管理面板操作後也會呼叫同步首頁）
+  const loadProducts = () => {
     fetchDesserts()
       .then((desserts) =>
         setProducts(
@@ -116,21 +129,23 @@ export default function Home() {
                   d.name.includes("檸檬") ? m.image.includes("lemon") :
                   d.name.includes("巧克力") || d.name.includes("可可") ? m.image.includes("chocolate") : false,
                 ) ?? productMeta[i % productMeta.length];
-              return { ...meta, id: d.id, name: d.name, price: Number(d.price), stock: d.stock };
+              return { ...meta, id: d.id, name: d.name, price: Number(d.price), stock: d.stock, image: d.imageUrl ? d.imageUrl : meta.image };
             }),
         ),
       )
       .catch((e) => setLoadError(e instanceof Error ? e.message : "甜點載入失敗"))
       .finally(() => setLoading(false));
-  }, []);
+  };
+  useEffect(loadProducts, []);
 
   const handleAuth = async () => {
     setAuthError("");
     try {
       const result = authMode === "login" ? await login(authName, authPassword) : await register(authName, authPassword);
-      saveAuth(result.token, result.username);
+      saveAuth(result.token, result.username, result.role);
       setToken(result.token);
       setUsername(result.username);
+      setRole(result.role);
       setLoginOpen(false);
     } catch (e) {
       setAuthError(e instanceof Error ? e.message : "登入失敗");
@@ -141,6 +156,8 @@ export default function Home() {
     clearAuth();
     setToken(null);
     setUsername(null);
+    setRole(null);
+    setAdminOpen(false);
   };
 
   // 前往結帳：未登入先提示登入，已登入開啟訂購確認步驟
@@ -237,7 +254,7 @@ export default function Home() {
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#909991]" />
               <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜尋甜點" className="h-9 rounded-full border-[#e2ded5] bg-white/70 pl-9 text-xs shadow-none placeholder:text-[#a0a79f] focus-visible:ring-[#8ea789]" />
             </div>
-            {token ? <span className="flex items-center gap-2 text-xs font-semibold text-[#526057]"><span className="hidden sm:inline">{username} 已登入</span><button onClick={handleLogout} className="rounded-full border border-[#e2ded5] bg-white/60 px-3 py-2 transition hover:bg-white">登出</button></span> : <button aria-label="登入" onClick={() => setLoginOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e2ded5] bg-white/60 text-[#526057] transition hover:border-[#9cad96] hover:bg-white"><UserRound className="h-4 w-4" /></button>}
+            {token ? <span className="flex items-center gap-2 text-xs font-semibold text-[#526057]"><span className="hidden sm:inline">{username} 已登入</span>{(role === "ADMIN" || role === "STAFF") && <button onClick={() => setAdminOpen(true)} className="flex items-center gap-1 rounded-full bg-[#293d2f] px-3 py-2 text-white transition hover:bg-[#3d5944]"><ShieldCheck className="h-3.5 w-3.5" />管理</button>}<button onClick={handleLogout} className="rounded-full border border-[#e2ded5] bg-white/60 px-3 py-2 transition hover:bg-white">登出</button></span> : <button aria-label="登入" onClick={() => setLoginOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e2ded5] bg-white/60 text-[#526057] transition hover:border-[#9cad96] hover:bg-white"><UserRound className="h-4 w-4" /></button>}
             <button aria-label="購物車" onClick={() => setCartOpen(true)} className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[#293d2f] text-white transition hover:bg-[#3d5944] active:scale-95"><ShoppingBag className="h-4 w-4" />{cartCount > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e78373] px-1 text-[10px] font-bold">{cartCount}</span>}</button>
           </div>
         </div>
@@ -273,6 +290,18 @@ export default function Home() {
 
       <footer className="border-t border-[#e2ded5] bg-[#293d2f] px-5 py-10 text-[#d6dfd3] lg:px-10"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 sm:flex-row sm:items-end"><div><p className="font-serif text-2xl text-white">LUMIÈRE</p><p className="mt-2 text-xs text-[#a9baa7]">把今天的甜，留給你。</p></div><div className="text-left text-xs leading-6 text-[#a9baa7] sm:text-right">台北市大安區某某路 12 號<br />週二至週日 12:00–19:00</div></div></footer>
 
+      <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2">
+        {aiTipOpen && <div className="max-w-[240px] rounded-2xl border border-[#e2ded5] bg-white px-4 py-3 text-xs leading-5 text-[#526057] shadow-xl">AI 甜點小幫手建置中，敬請期待 🍰</div>}
+        <button aria-label="AI 甜點小幫手（建置中）" onClick={() => setAiTipOpen((v) => !v)} className="flex items-center gap-2 rounded-full bg-[#293d2f] py-2 pl-2 pr-4 text-white shadow-[0_10px_28px_rgba(41,61,47,0.35)] transition hover:bg-[#3d5944] active:scale-95">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f4d1c7] text-[#71453e]"><Bot className="h-5 w-5" /></span>
+          <span className="text-left leading-tight"><span className="block text-xs font-bold">AI 甜點小幫手</span><span className="block text-[10px] text-[#c9d6c6]">建置中</span></span>
+        </button>
+      </div>
+
+      {adminOpen && (role === "ADMIN" || role === "STAFF") && (
+        <AdminPanel role={role} onClose={() => setAdminOpen(false)} onDessertsChanged={loadProducts} />
+      )}
+
       {cartOpen && <div className="fixed inset-0 z-40 bg-[#162019]/35 backdrop-blur-[2px]" onClick={() => setCartOpen(false)} />}
       <aside className={`fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-[#f8f5ef] shadow-2xl transition-transform duration-300 ${cartOpen ? "translate-x-0" : "translate-x-full"}`}>
         <div className="flex items-center justify-between border-b border-[#e2ded5] px-6 py-5"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9aa49b]">Your selection</p><h2 className="mt-1 font-serif text-2xl text-[#293d2f]">購物車 <span className="font-sans text-sm text-[#9aa49b]">({cartCount})</span></h2></div><button aria-label="關閉購物車" onClick={() => setCartOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e2ded5] text-[#718074] hover:bg-white"><X className="h-4 w-4" /></button></div>
@@ -285,6 +314,339 @@ export default function Home() {
       {loginOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#162019]/40 px-5 backdrop-blur-sm" onClick={() => setLoginOpen(false)}><div className="w-full max-w-sm rounded-[2rem] bg-[#f8f5ef] p-7 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="flex items-start justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9aa49b]">Welcome back</p><h2 className="mt-1 font-serif text-3xl text-[#293d2f]">歡迎回來</h2></div><button onClick={() => setLoginOpen(false)} className="text-[#8d988f]"><X className="h-5 w-5" /></button></div><p className="mt-3 text-sm leading-6 text-[#7c877d]">登入後可以查看訂單、收藏喜歡的甜點。</p><Input value={authName} onChange={(e) => setAuthName(e.target.value)} className="mt-7 h-11 rounded-xl border-[#dedbd2] bg-white" placeholder="帳號" /><Input value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} className="mt-3 h-11 rounded-xl border-[#dedbd2] bg-white" type="password" placeholder="密碼" />{authError && <p className="mt-3 text-xs text-[#b0564a]">{authError}</p>}<button onClick={handleAuth} className="mt-5 h-11 w-full rounded-full bg-[#293d2f] text-sm font-semibold text-white">{authMode === "login" ? "登入" : "註冊"}</button><p className="mt-4 text-center text-xs text-[#929b92]">{authMode === "login" ? "還沒有帳號？" : "已經有帳號？"} <button onClick={() => setAuthMode(authMode === "login" ? "register" : "login")} className="font-semibold text-[#668063]">{authMode === "login" ? "立即註冊" : "前往登入"}</button></p></div></div>}
 
       {ordered && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#162019]/40 px-5 backdrop-blur-sm"><div className="w-full max-w-sm rounded-[2rem] bg-[#f8f5ef] p-8 text-center shadow-2xl"><div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#e6efe2] text-[#63805f]"><Check className="h-7 w-7" /></div><p className="mt-6 text-[10px] font-bold uppercase tracking-[0.2em] text-[#9aa49b]">Order received</p><h2 className="mt-2 font-serif text-3xl text-[#293d2f]">謝謝你的訂購</h2><p className="mt-3 text-sm leading-6 text-[#7c877d]">{orderId ? `訂單編號 #${orderId} 已成立，我們會盡快為你準備。` : "訂單已成立，我們會盡快為你準備。"}</p><button onClick={() => { setOrdered(false); setCartOpen(false); }} className="mt-6 h-11 w-full rounded-full bg-[#293d2f] text-sm font-semibold text-white">回到甜點櫥窗</button></div></div>}
+    </div>
+  );
+}
+
+// ===== 管理者介面（ADMIN / STAFF）=====
+
+// 選圖後縮到最長邊 800px、JPEG 0.8，轉 data URL 存入 imageUrl
+function fileToResizedDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, 800 / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return reject(new Error("圖片處理失敗"));
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("圖片讀取失敗")); };
+    img.src = url;
+  });
+}
+
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : "操作失敗");
+
+function AdminPanel({ role, onClose, onDessertsChanged }: { role: string; onClose: () => void; onDessertsChanged: () => void }) {
+  const isAdmin = role === "ADMIN";
+  const [tab, setTab] = useState<"desserts" | "orders" | "staff">("desserts");
+  const [desserts, setDesserts] = useState<Dessert[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  // 新增/修改表單（editingId 為 null = 新增）
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [formName, setFormName] = useState("");
+  const [formPrice, setFormPrice] = useState("");
+  const [formStock, setFormStock] = useState("");
+  const [formEnabled, setFormEnabled] = useState(true);
+  const [formImage, setFormImage] = useState<string | null>(null);
+  const [imageUrlInput, setImageUrlInput] = useState("");
+
+  const [checkedIds, setCheckedIds] = useState<number[]>([]);
+  const [resetSequence, setResetSequence] = useState(false);
+  const [staffName, setStaffName] = useState("");
+  const [staffPassword, setStaffPassword] = useState("");
+
+  const refreshDesserts = async () => {
+    const list = await fetchDesserts();
+    setDesserts(list.filter((d) => !d.deleted).sort((a, b) => a.id - b.id));
+  };
+  const refreshOrders = async () => setOrders(await fetchAllOrders());
+
+  useEffect(() => {
+    refreshDesserts().catch((e) => setError(errMsg(e)));
+    refreshOrders().catch((e) => setError(errMsg(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const run = async (fn: () => Promise<void>, okText: string) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await fn();
+      setNotice(okText);
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetForm = () => {
+    setEditingId(null); setFormName(""); setFormPrice(""); setFormStock("");
+    setFormEnabled(true); setFormImage(null); setImageUrlInput("");
+  };
+
+  const startEdit = (d: Dessert) => {
+    setEditingId(d.id); setFormName(d.name); setFormPrice(String(d.price));
+    setFormStock(String(d.stock)); setFormEnabled(d.enabled !== false);
+    setFormImage(d.imageUrl ?? null); setImageUrlInput("");
+    setError(""); setNotice("");
+  };
+
+  const handlePickImage = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      setFormImage(await fileToResizedDataUrl(file));
+      setImageUrlInput("");
+    } catch (e) { setError(errMsg(e)); }
+  };
+
+  const submitDessert = () => run(async () => {
+    const price = Number(formPrice);
+    const stock = Number(formStock);
+    if (!formName.trim()) throw new Error("請填寫甜點名稱");
+    if (!(price > 0)) throw new Error("價格必須大於 0");
+    if (!Number.isInteger(stock) || stock < 0) throw new Error("庫存需為 0 以上的整數");
+    const imageUrl = imageUrlInput.trim() ? imageUrlInput.trim() : formImage;
+    const payload = { name: formName.trim(), price, stock, enabled: formEnabled, imageUrl };
+    if (editingId === null) await createDessert(payload);
+    else await updateDessert(editingId, payload);
+    resetForm();
+    await refreshDesserts();
+    onDessertsChanged();
+  }, editingId === null ? "甜點已新增" : "甜點已更新");
+
+  const afterDessertChange = async () => { await refreshDesserts(); onDessertsChanged(); };
+
+  const tabs: { key: typeof tab; label: string }[] = [
+    { key: "desserts", label: "甜點管理" },
+    { key: "orders", label: "訂單管理" },
+    ...(isAdmin ? [{ key: "staff" as const, label: "員工帳號" }] : []),
+  ];
+
+  const inputCls = "h-10 rounded-xl border-[#dedbd2] bg-white text-sm";
+  const btnDark = "rounded-full bg-[#293d2f] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#3d5944] disabled:opacity-40";
+  const btnLight = "rounded-full border border-[#dedbd2] bg-white px-3 py-1.5 text-xs font-semibold text-[#526057] transition hover:bg-[#eef3ea] disabled:opacity-40";
+  const btnDanger = "rounded-full border border-[#e0b8b0] bg-white px-3 py-1.5 text-xs font-semibold text-[#b0564a] transition hover:bg-[#fbf0ee] disabled:opacity-40";
+
+  return (
+    <div className="fixed inset-0 z-[65] overflow-y-auto bg-[#f8f5ef]">
+      <div className="mx-auto w-full max-w-7xl px-5 py-6 lg:px-10">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9aa49b]">Admin · {role}</p>
+            <h2 className="mt-1 font-serif text-3xl text-[#293d2f]">管理者介面</h2>
+          </div>
+          <button aria-label="關閉管理介面" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e2ded5] text-[#718074] hover:bg-white"><X className="h-4 w-4" /></button>
+        </div>
+
+        <div className="mt-5 flex gap-1 rounded-full bg-white/70 p-1 sm:inline-flex">
+          {tabs.map((t) => (
+            <button key={t.key} onClick={() => { setTab(t.key); setError(""); setNotice(""); }} className={`flex-1 whitespace-nowrap rounded-full px-5 py-2 text-xs font-bold transition sm:flex-none ${tab === t.key ? "bg-[#293d2f] text-white" : "text-[#7d877e] hover:bg-[#edf1ea]"}`}>{t.label}</button>
+          ))}
+        </div>
+
+        {error && <p className="mt-4 rounded-2xl border border-[#e0b8b0] bg-[#fbf0ee] px-4 py-3 text-sm text-[#b0564a]">{error}</p>}
+        {notice && <p className="mt-4 rounded-2xl border border-[#c4d8bf] bg-[#eef5ea] px-4 py-3 text-sm text-[#4c6b4a]">{notice}</p>}
+
+        {tab === "desserts" && (
+          <div className="mt-6 grid gap-6 lg:grid-cols-[380px_1fr]">
+            <section className="h-fit rounded-3xl border border-[#e2ded5] bg-white/70 p-5">
+              <h3 className="font-serif text-xl text-[#293d2f]">{editingId === null ? "新增甜點" : `修改甜點（${formName}）`}</h3>
+              <div className="mt-4 space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#7d877e]">名稱{editingId !== null && "（建立後不可修改）"}</label>
+                  <Input value={formName} disabled={editingId !== null} onChange={(e) => setFormName(e.target.value)} placeholder="甜點名稱" className={inputCls} />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#7d877e]">價格（NT$）</label>
+                    <Input value={formPrice} onChange={(e) => setFormPrice(e.target.value)} inputMode="decimal" placeholder="180" className={inputCls} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#7d877e]">庫存</label>
+                    <Input value={formStock} onChange={(e) => setFormStock(e.target.value)} inputMode="numeric" placeholder="20" className={inputCls} />
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 text-sm text-[#526057]">
+                  <input type="checkbox" checked={formEnabled} onChange={(e) => setFormEnabled(e.target.checked)} className="h-4 w-4 accent-[#293d2f]" />上架販售
+                </label>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#7d877e]">甜點圖片</label>
+                  {(formImage || imageUrlInput.trim()) && (
+                    <div className="mb-2 flex items-start gap-3">
+                      <img src={imageUrlInput.trim() || formImage || ""} alt="圖片預覽" className="h-24 w-24 rounded-2xl object-cover" />
+                      <button type="button" className={btnLight} onClick={() => { setFormImage(null); setImageUrlInput(""); }}>移除圖片</button>
+                    </div>
+                  )}
+                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#c9d4c5] bg-[#f4f8f1] px-4 py-3 text-xs font-semibold text-[#526b52] transition hover:bg-[#e9f2e4]">
+                    <ImagePlus className="h-4 w-4" />上傳圖片（自動縮圖）
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => { void handlePickImage(e.target.files?.[0]); e.target.value = ""; }} />
+                  </label>
+                  <Input value={imageUrlInput} onChange={(e) => setImageUrlInput(e.target.value)} placeholder="或貼上圖片網址 https://…" className={`${inputCls} mt-2`} />
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <button disabled={busy} onClick={submitDessert} className={`${btnDark} flex-1 py-2.5`}>{busy ? "處理中…" : editingId === null ? "新增甜點" : "儲存修改"}</button>
+                  {editingId !== null && <button disabled={busy} onClick={resetForm} className={btnLight}>取消</button>}
+                </div>
+              </div>
+
+              {isAdmin && (
+                <div className="mt-6 border-t border-[#e2ded5] pt-5">
+                  <h4 className="text-sm font-bold text-[#293d2f]">CSV 批次匯入</h4>
+                  <p className="mt-1 text-xs leading-5 text-[#7d877e]">欄位：name,price,stock,enabled（第一列標題）</p>
+                  <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#c9d4c5] bg-[#f4f8f1] px-4 py-3 text-xs font-semibold text-[#526b52] transition hover:bg-[#e9f2e4]">
+                    <Upload className="h-4 w-4" />選擇 CSV 檔案匯入
+                    <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      void run(async () => {
+                        const result = await importDessertsCsv(file);
+                        await afterDessertChange();
+                        const detail = result?.message ?? result?.data?.message;
+                        if (detail) setNotice(`CSV 匯入完成：${detail}`);
+                      }, "CSV 匯入完成");
+                    }} />
+                  </label>
+                </div>
+              )}
+            </section>
+
+            <section className="rounded-3xl border border-[#e2ded5] bg-white/70 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-serif text-xl text-[#293d2f]">甜點列表（{desserts.length}）</h3>
+                {isAdmin && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="flex items-center gap-1.5 text-xs text-[#526057]">
+                      <input type="checkbox" checked={resetSequence} onChange={(e) => setResetSequence(e.target.checked)} className="h-3.5 w-3.5 accent-[#293d2f]" />實體刪除後重置編號
+                    </label>
+                    <button disabled={busy || checkedIds.length === 0} className={btnDanger} onClick={() => {
+                      if (!window.confirm(`確定實體刪除勾選的 ${checkedIds.length} 筆甜點？此操作不可復原。`)) return;
+                      void run(async () => {
+                        const result = await purgeAllDesserts(checkedIds, resetSequence);
+                        setCheckedIds([]);
+                        await afterDessertChange();
+                        if (result && result.success === false) throw new Error(`部分刪除失敗：成功 ${result.successCount ?? 0} 筆、失敗 ${result.failedCount ?? 0} 筆`);
+                      }, "勾選甜點已實體刪除");
+                    }}>實體刪除勾選（{checkedIds.length}）</button>
+                    <button disabled={busy || desserts.length === 0} className={btnDanger} onClick={() => {
+                      if (!window.confirm("確定軟刪除全部甜點？首頁將無甜點可販售。")) return;
+                      void run(async () => { await deleteAllDesserts(); setCheckedIds([]); await afterDessertChange(); }, "全部甜點已軟刪除");
+                    }}>軟刪除全部</button>
+                  </div>
+                )}
+              </div>
+              <div className="mt-4 divide-y divide-[#e8e3d9]">
+                {desserts.length === 0 && <p className="py-10 text-center text-sm text-[#7d877e]">目前沒有甜點</p>}
+                {desserts.map((d) => (
+                  <div key={d.id} className="flex flex-wrap items-center gap-3 py-3">
+                    {isAdmin && (
+                      <input type="checkbox" checked={checkedIds.includes(d.id)} onChange={(e) => setCheckedIds((cur) => e.target.checked ? [...cur, d.id] : cur.filter((id) => id !== d.id))} className="h-4 w-4 accent-[#293d2f]" />
+                    )}
+                    {d.imageUrl
+                      ? <img src={d.imageUrl} alt={d.name} className="h-14 w-14 rounded-xl object-cover" />
+                      : <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#e9e2d6] text-[#a0a79f]"><ImagePlus className="h-5 w-5" /></span>}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-serif text-base text-[#293d2f]">{d.name} <span className="font-sans text-xs text-[#9aa49b]">#{d.id}</span></p>
+                      <p className="mt-0.5 text-xs text-[#7d877e]">{formatPrice(Number(d.price))}｜庫存 {d.stock}｜{d.enabled !== false ? "上架中" : "已下架"}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button disabled={busy} className={btnLight} onClick={() => startEdit(d)}><span className="flex items-center gap-1"><Pencil className="h-3 w-3" />修改</span></button>
+                      <button disabled={busy} className={btnLight} onClick={() => {
+                        if (!window.confirm(`確定軟刪除「${d.name}」？`)) return;
+                        void run(async () => { await deleteDessert(d.id); await afterDessertChange(); }, `「${d.name}」已軟刪除`);
+                      }}>軟刪除</button>
+                      {isAdmin && (
+                        <button disabled={busy} className={btnDanger} onClick={() => {
+                          if (!window.confirm(`確定實體刪除「${d.name}」？此操作不可復原。`)) return;
+                          void run(async () => { await purgeDessert(d.id); await afterDessertChange(); }, `「${d.name}」已實體刪除`);
+                        }}>實體刪除</button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {tab === "orders" && (
+          <section className="mt-6 rounded-3xl border border-[#e2ded5] bg-white/70 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-serif text-xl text-[#293d2f]">訂單列表（{orders.length}）</h3>
+              {isAdmin && (
+                <button disabled={busy || orders.length === 0} className={btnDanger} onClick={() => {
+                  if (!window.confirm("確定軟刪除全部訂單？")) return;
+                  void run(async () => { await deleteAllOrders(); await refreshOrders(); }, "全部訂單已軟刪除");
+                }}>軟刪除全部訂單</button>
+              )}
+            </div>
+            <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {orders.length === 0 && <p className="py-10 text-center text-sm text-[#7d877e] md:col-span-2 xl:col-span-3">目前沒有訂單</p>}
+              {orders.map((o) => (
+                <article key={o.id} className="rounded-2xl border border-[#e8e3d9] bg-white p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-serif text-lg text-[#293d2f]">訂單 #{o.id}</p>
+                    <span className="text-sm font-bold text-[#334638]">{o.totalAmount != null ? formatPrice(Number(o.totalAmount)) : "—"}</span>
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-[#7d877e]">
+                    {o.customerName ?? "—"}｜{o.phone ?? "—"}{o.lineId ? `｜LINE：${o.lineId}` : ""}<br />
+                    {(o.orderTime ?? o.createdAt) ? new Date(o.orderTime ?? o.createdAt ?? "").toLocaleString("zh-TW") : ""}
+                  </p>
+                  <ul className="mt-3 space-y-1 border-t border-[#e8e3d9] pt-3 text-xs text-[#526057]">
+                    {(o.items ?? []).map((item, i) => (
+                      <li key={i} className="flex justify-between gap-2">
+                        <span>{item.dessertName ?? item.name ?? `甜點 #${item.dessertId ?? "?"}`} × {item.quantity}</span>
+                        <span>{(item.unitPrice ?? item.price) != null ? formatPrice(Number(item.unitPrice ?? item.price)) : ""}</span>
+                      </li>
+                    ))}
+                    {(o.items ?? []).length === 0 && <li className="text-[#9aa49b]">（無明細）</li>}
+                  </ul>
+                  <div className="mt-4 flex gap-2">
+                    <button disabled={busy} className={btnLight} onClick={() => {
+                      if (!window.confirm(`確定軟刪除訂單 #${o.id}？`)) return;
+                      void run(async () => { await deleteOrder(o.id); await refreshOrders(); }, `訂單 #${o.id} 已軟刪除`);
+                    }}>軟刪除</button>
+                    {isAdmin && (
+                      <button disabled={busy} className={btnDanger} onClick={() => {
+                        if (!window.confirm(`確定實體刪除訂單 #${o.id} 及其明細？此操作不可復原。`)) return;
+                        void run(async () => { await purgeOrder(o.id); await refreshOrders(); }, `訂單 #${o.id} 已實體刪除`);
+                      }}>實體刪除</button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {tab === "staff" && isAdmin && (
+          <section className="mt-6 max-w-md rounded-3xl border border-[#e2ded5] bg-white/70 p-5">
+            <h3 className="font-serif text-xl text-[#293d2f]">建立員工帳號（STAFF）</h3>
+            <div className="mt-4 space-y-3">
+              <Input value={staffName} onChange={(e) => setStaffName(e.target.value)} placeholder="員工帳號" className={inputCls} />
+              <Input value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} type="password" placeholder="員工密碼" className={inputCls} />
+              <button disabled={busy} className={`${btnDark} w-full py-2.5`} onClick={() => {
+                if (!staffName.trim() || !staffPassword) { setError("請填寫員工帳號與密碼"); return; }
+                void run(async () => {
+                  await createStaff(staffName.trim(), staffPassword);
+                  setStaffName(""); setStaffPassword("");
+                }, "員工帳號已建立");
+              }}>{busy ? "建立中…" : "建立員工帳號"}</button>
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 }
