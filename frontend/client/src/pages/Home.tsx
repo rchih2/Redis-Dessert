@@ -192,7 +192,7 @@ export default function Home() {
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const shipping = 0; // 金額以後端訂單計算為準
+  const shipping = subtotal === 0 || subtotal >= 2000 ? 0 : 60; // 與後端一致：小計滿 2000 免運，否則 60
 
   const addToCart = (product: Product) => {
     setCart((current) => {
@@ -213,7 +213,7 @@ export default function Home() {
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#f8f5ef] text-[#242b26]">
       <div className="border-b border-[#dfe5db] bg-[#e6efe2] px-4 py-2 text-center text-[11px] font-medium tracking-[0.16em] text-[#526750] sm:text-xs">
-        本週訂購滿 NT$ 1,000｜台灣本島冷藏宅配免運
+        訂購滿 NT$ 2,000｜台灣本島冷藏宅配免運
       </div>
 
       <header className="sticky top-0 z-30 border-b border-[#e7e2d8]/80 bg-[#f8f5ef]/92 backdrop-blur-xl">
