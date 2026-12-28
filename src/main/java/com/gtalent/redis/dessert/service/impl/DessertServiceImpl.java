@@ -120,6 +120,7 @@ public class DessertServiceImpl implements DessertService {
 
         existing.setPrice(dessert.getPrice());
         existing.setStock(dessert.getStock());
+        existing.setImageUrl(dessert.getImageUrl());
 
         if (isRestocking) {
             // 補貨自動恢復上架：不論前端這次傳進來的 enabled 是 true 還是 false，
