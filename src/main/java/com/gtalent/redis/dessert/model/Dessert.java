@@ -41,11 +41,19 @@ public class Dessert {
 
     /** 是否上架（true = 上架，可被查詢/下單；false = 缺貨自動下架） */
     @NotNull(message = "上架狀態不可為空")
-    @Column(name = "enabled", nullable = false, columnDefinition = "tinyint(1) default 1")
+    @Column(name = "enabled", nullable = false, columnDefinition = "boolean default true")
     private Boolean enabled = true;
 
+    /** 甜點圖片：存圖片 data URL（前端上傳縮圖後轉 base64）或圖片網址，可為空 */
+    @Column(name = "image_url", columnDefinition = "TEXT")
+    private String imageUrl;
+
+    /** 甜點描述，顯示於首頁甜點卡片，可為空（空時前端用預設文案） */
+    @Column(name = "description", length = 500)
+    private String description;
+
     /** 軟刪除標記（true = 已刪除，不應再出現在任何查詢結果中） */
-    @Column(name = "deleted", nullable = false, columnDefinition = "tinyint(1) default 0")
+    @Column(name = "deleted", nullable = false, columnDefinition = "boolean default false")
     private Boolean deleted = false;
 
 }

@@ -60,6 +60,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // 登入/註冊本身當然不能要求先登入
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/", "/index.html", "/assets/**").permitAll()
                         // 系統監控端點維持公開（沿用專案原本的 actuator 設定）
                         .requestMatchers("/actuator/health", "/actuator/prometheus").permitAll()
 

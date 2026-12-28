@@ -14,6 +14,7 @@ import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -36,7 +37,7 @@ public class DessertServiceImpl implements DessertService {
     private final JsonMapper objectMapper;
     // 新增：Elasticsearch 搜尋索引同步。跟 Redis 快取一樣是「附帶效果」，
     // 同步失敗只記 log，不影響甜點 CRUD 這條主流程（見 DessertSearchIndexService 說明）。
-    private final DessertSearchIndexService dessertSearchIndexService;
+    private final ObjectProvider<DessertSearchIndexService> dessertSearchIndexService;
     // 新增：庫存 Gauge / 低庫存警示指標。跟 Redis 快取、Elasticsearch 索引一樣是「附帶效果」，
     // 只更新指標數值，不影響甜點 CRUD 主流程。
     private final BusinessMetrics businessMetrics;
@@ -56,7 +57,7 @@ public class DessertServiceImpl implements DessertService {
         }
 
         Dessert created = dessertRepository.save(dessert);
-        dessertSearchIndexService.index(created);
+        dessertSearchIndexService.ifAvailable(s -> s.index(created));
         // 新增：新品項上架時，同步把初始庫存寫進 dessert_inventory Gauge
         businessMetrics.updateInventory(created.getId(), created.getName(), created.getStock());
         return created;
@@ -119,6 +120,8 @@ public class DessertServiceImpl implements DessertService {
 
         existing.setPrice(dessert.getPrice());
         existing.setStock(dessert.getStock());
+        existing.setImageUrl(dessert.getImageUrl());
+        existing.setDescription(dessert.getDescription());
 
         if (isRestocking) {
             // 補貨自動恢復上架：不論前端這次傳進來的 enabled 是 true 還是 false，
@@ -137,7 +140,7 @@ public class DessertServiceImpl implements DessertService {
         evictCache(id);
 
         // 同步更新 Elasticsearch 索引，讓搜尋結果反映最新的價格/庫存/上架狀態
-        dessertSearchIndexService.index(updated);
+        dessertSearchIndexService.ifAvailable(s -> s.index(updated));
 
         // 新增：庫存/上架狀態可能因為這次更新而改變，同步更新 dessert_inventory Gauge
         // 與低庫存警示計數
@@ -164,7 +167,7 @@ public class DessertServiceImpl implements DessertService {
         evictCache(id);
 
         // 軟刪除的甜點不應再出現在搜尋結果裡，一併從 Elasticsearch 索引移除
-        dessertSearchIndexService.remove(id);
+        dessertSearchIndexService.ifAvailable(s -> s.remove(id));
     }
 
     @Override
@@ -180,7 +183,7 @@ public class DessertServiceImpl implements DessertService {
         dessertRepository.saveAll(desserts);
 
         // 批次軟刪除的甜點一併從 Elasticsearch 索引移除，避免搜尋結果出現已刪除品項
-        dessertSearchIndexService.removeAll(desserts.stream().map(Dessert::getId).toList());
+        dessertSearchIndexService.ifAvailable(s -> s.removeAll(desserts.stream().map(Dessert::getId).toList()));
 
         // 軟刪除修改：不再呼叫 resetAutoIncrement()。
         // 因為資料列並沒有真的從表裡消失，continue 用原本的自增序號即可，
@@ -239,7 +242,7 @@ public class DessertServiceImpl implements DessertService {
         evictCache(id);
 
         // 同步從 Elasticsearch 搜尋索引移除，避免搜尋結果出現已被實體刪除的品項。
-        dessertSearchIndexService.remove(id);
+        dessertSearchIndexService.ifAvailable(s -> s.remove(id));
     }
 
     private String buildCacheKey(Long id) {
@@ -311,7 +314,7 @@ public class DessertServiceImpl implements DessertService {
         }
 
         if (!succeededIds.isEmpty()) {
-            dessertSearchIndexService.removeAll(succeededIds);
+            dessertSearchIndexService.ifAvailable(s -> s.removeAll(succeededIds));
         }
 
         boolean sequenceReset = false;

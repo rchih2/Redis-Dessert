@@ -35,6 +35,6 @@ public class User {
     private Role role;
 
     /** 帳號是否啟用（停用後無法登入，但不刪除資料，比照 Dessert/Order 軟刪除精神） */
-    @Column(nullable = false, columnDefinition = "tinyint(1) default 1")
+    @Column(nullable = false, columnDefinition = "boolean default true")
     private Boolean enabled = true;
 }
