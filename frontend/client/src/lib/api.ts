@@ -7,6 +7,7 @@ export type Dessert = {
   enabled?: boolean;
   deleted?: boolean;
   imageUrl?: string | null;
+  description?: string | null;
 };
 
 export type DessertPayload = {
@@ -15,6 +16,7 @@ export type DessertPayload = {
   stock: number;
   enabled: boolean;
   imageUrl?: string | null;
+  description?: string | null;
 };
 
 export type OrderItem = {
