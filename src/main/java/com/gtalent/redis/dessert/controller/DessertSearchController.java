@@ -3,6 +3,7 @@ package com.gtalent.redis.dessert.controller;
 import com.gtalent.redis.dessert.search.DessertSearchDocument;
 import com.gtalent.redis.dessert.search.DessertSearchQueryService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,6 +28,7 @@ import java.util.Map;
  * </p>
  */
 @RestController
+@ConditionalOnProperty(prefix = "app.search", name = "enabled", havingValue = "true", matchIfMissing = true)
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class DessertSearchController {
