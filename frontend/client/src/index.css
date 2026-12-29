@@ -1,0 +1,166 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--color-green-400);
+  --color-chart-2: var(--color-rose-400);
+  --color-chart-3: var(--color-amber-400);
+  --color-chart-4: var(--color-teal-400);
+  --color-chart-5: var(--color-stone-400);
+  --color-sidebar: var(--background);
+  --color-sidebar-foreground: var(--foreground);
+  --color-sidebar-primary: var(--primary);
+  --color-sidebar-primary-foreground: var(--primary-foreground);
+  --color-sidebar-accent: var(--accent);
+  --color-sidebar-accent-foreground: var(--accent-foreground);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-ring: var(--ring);
+}
+
+:root {
+  --radius: 0.85rem;
+  --background: oklch(0.97 0.012 85);
+  --foreground: oklch(0.27 0.025 150);
+  --card: oklch(0.99 0.008 85);
+  --card-foreground: oklch(0.27 0.025 150);
+  --popover: oklch(0.99 0.008 85);
+  --popover-foreground: oklch(0.27 0.025 150);
+  --primary: oklch(0.33 0.07 150);
+  --primary-foreground: oklch(0.98 0.01 85);
+  --secondary: oklch(0.92 0.035 145);
+  --secondary-foreground: oklch(0.34 0.055 150);
+  --muted: oklch(0.93 0.014 85);
+  --muted-foreground: oklch(0.55 0.025 150);
+  --accent: oklch(0.92 0.035 145);
+  --accent-foreground: oklch(0.34 0.055 150);
+  --destructive: oklch(0.61 0.16 30);
+  --destructive-foreground: oklch(0.98 0.01 85);
+  --border: oklch(0.88 0.018 85);
+  --input: oklch(0.88 0.018 85);
+  --ring: oklch(0.58 0.07 145);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  min-width: 320px;
+  background: #f8f5ef;
+  font-family: "DM Sans", "Noto Sans TC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.font-serif { font-family: "Cormorant Garamond", "Noto Serif TC", serif; }
+button, a, input { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #8ea789; outline-offset: 3px; }
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply text-foreground; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+
+/* LUMIÈRE motion language: light, tactile, and intentionally imperfect. */
+@keyframes lumiereReveal {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes lumiereFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-7px) rotate(2deg); }
+}
+
+@keyframes lumiereOrbit {
+  from { transform: rotate(0deg) scale(1); }
+  to { transform: rotate(360deg) scale(1.08); }
+}
+
+@keyframes lumiereMarquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-18%); }
+}
+
+@keyframes lumiereToast {
+  0% { opacity: 0; transform: translate(-50%, 16px) scale(.96); }
+  15%, 80% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(.98); }
+}
+
+.lumiere-reveal { animation: lumiereReveal .8s cubic-bezier(.22, 1, .36, 1) both; }
+.lumiere-delay-1 { animation-delay: .12s; }
+.lumiere-delay-2 { animation-delay: .24s; }
+.lumiere-orbit { animation: lumiereOrbit 18s linear infinite; }
+.lumiere-logo-mark { animation: lumiereFloat 4.5s ease-in-out infinite; }
+.lumiere-marquee { animation: lumiereMarquee 22s linear infinite; width: max-content; }
+.lumiere-toast { animation: lumiereToast 2.2s ease both; }
+.lumiere-cart-badge { animation: lumiereFloat 2.8s ease-in-out infinite; }
+
+.lumiere-hero-stage { isolation: isolate; }
+.lumiere-hero-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 20%, rgba(255,255,255,.18) 48%, transparent 67%);
+  transform: translateX(-120%);
+  transition: transform 1.2s ease;
+}
+.lumiere-hero-stage:hover::after { transform: translateX(120%); }
+
+.lumiere-card {
+  animation: lumiereReveal .65s cubic-bezier(.22, 1, .36, 1) both;
+  transition: transform .35s ease, filter .35s ease;
+}
+.lumiere-card:hover { transform: translateY(-7px); filter: saturate(1.05); }
+.lumiere-stat-cell { transition: background-color .3s ease, transform .3s ease; }
+.lumiere-stat-cell:hover { background: rgba(255,255,255,.06); transform: translateY(-2px); }
+
+.lumiere-photo-rail {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  padding: .15rem .1rem 1rem;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: #b9cdb4 transparent;
+}
+.lumiere-photo-card { scroll-snap-align: start; box-shadow: 0 14px 35px rgba(67, 55, 46, .12); transition: transform .35s ease, box-shadow .35s ease; }
+.lumiere-photo-card:hover { transform: translateY(-8px) rotate(-1deg); box-shadow: 0 22px 42px rgba(67, 55, 46, .18); }
+.lumiere-note-card { transition: transform .35s ease, box-shadow .35s ease; }
+.lumiere-note-card:hover { transform: translateY(-6px); box-shadow: 0 16px 30px rgba(61, 73, 57, .1); }
+.lumiere-modal { animation: lumiereReveal .45s cubic-bezier(.22, 1, .36, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lumiere-reveal, .lumiere-orbit, .lumiere-logo-mark, .lumiere-marquee, .lumiere-toast, .lumiere-cart-badge { animation: none; }
+  .lumiere-card:hover, .lumiere-photo-card:hover, .lumiere-note-card:hover { transform: none; }
+}
